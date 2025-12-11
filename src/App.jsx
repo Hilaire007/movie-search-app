@@ -1,35 +1,72 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
-import './App.css'
+import { useState, useEffect } from "react";
+import SearchBar from "./components/SearchBar.jsx";
+import MovieList from "./components/MovieList.jsx";
+import { searchMovies } from "./api/omdb.js";
+import "./App.css";
 
-function App() {
-  const [count, setCount] = useState(0)
+export default function App() {
+  const [query, setQuery] = useState("");
+  const [movies, setMovies] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (!query) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setMovies([]);
+      setError(null);
+      return;
+    }
+
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+
+    searchMovies(query)
+      .then((result) => {
+        if (cancelled) return;
+        if (result.response === "True") {
+          setMovies(result.search || []);
+        } else {
+          setMovies([]);
+          setError(result.error || "No movies found");
+        }
+      })
+
+      .catch(() => {
+        if (cancelled) return;
+        setError("Failed to fetch");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [query]);
 
   return (
-    <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.jsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
-    </>
-  )
-}
+    <div className="app">
+      <header>
+        <h1>Movie Search</h1>
+      </header>
 
-export default App
+      <main>
+        <SearchBar
+          value={query}
+          onChange={setQuery}
+          placeholder="Search movies, e.g. Inception"
+        />
+
+        {loading && <p>Loading...</p>}
+        {error && <p className="error">{error}</p>}
+        {!loading && !error && <MovieList movies={movies} />}
+      </main>
+
+      <footer>
+        <small>Data from OMDb API</small>
+      </footer>
+    </div>
+  );
+}
